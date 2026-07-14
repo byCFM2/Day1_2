@@ -688,9 +688,9 @@ function updatePlayer() {
     player.x += seg.curve * ratio * 0.012;
     player.x = Math.max(-2.5, Math.min(2.5, player.x));
 
-    // Grass: reduce speed by 20-30%
+    // Grass: cap speed at 72% of max (28% reduction)
     if (Math.abs(player.x) > 1) {
-        player.speed *= 0.72;
+        player.speed = Math.min(player.speed, player.maxSpeed * 0.72);
     }
 
     if (keys['ArrowUp']) player.speed += player.accel;
@@ -852,7 +852,7 @@ function draw() {
     items.sort((a, b) => b.dist - a.dist);
 
     for (const item of items) {
-        if (item.type === 'car') drawCarSprite(item.x, item.y, item.w, item.color, item.isPlayer);
+        if (item.type === 'car') drawCarSprite(item.x, item.y, item.w * 0.7, item.color, item.isPlayer);
         else drawSpriteItem(item.x, item.y, item.w, item.spriteType, item.side);
     }
 
