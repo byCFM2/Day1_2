@@ -164,7 +164,8 @@ const player = {
 
 // --- AI ---
 let aiCars = [];
-const AI_COLORS = ['#ff4444', '#44ff44', '#4444ff', '#ffff44', '#ff44ff', '#44ffff', '#ff8800'];
+const AI_COLORS = ['#ff4444', '#44ff44', '#4444ff', '#ffff44', '#ff44ff', '#44ffff', '#ff8800', '#ff2288', '#22ffff'];
+let lap2ReinforcementsSpawned = false;
 
 function createAICars(count) {
     aiCars = [];
@@ -173,8 +174,22 @@ function createAICars(count) {
             pos: Math.random() * 300,
             x: -0.5 + Math.random(),
             speed: 0,
-            maxSpeed: 5 + Math.random() * 2.5,
+            maxSpeed: 6 + Math.random() * 2.5,
             color: AI_COLORS[i % AI_COLORS.length],
+            targetX: 0
+        });
+    }
+}
+
+function spawnReinforcements() {
+    for (let i = 0; i < 3; i++) {
+        const ahead = player.pos + 600 + Math.random() * 800;
+        aiCars.push({
+            pos: ahead % trackLen,
+            x: -0.4 + Math.random() * 0.8,
+            speed: 4 + Math.random() * 2,
+            maxSpeed: 6.5 + Math.random() * 2,
+            color: AI_COLORS[aiCars.length % AI_COLORS.length],
             targetX: 0
         });
     }
@@ -187,6 +202,18 @@ function project(coordX, coordY, coordZ) {
 
     const scale = 120 / dz;
     const screenX = W / 2 + scale * (coordX - player.x) * ROAD_W / 2;
+    const screenY = HORIZON + scale * 800 - scale * coordY;
+    const screenW = scale * ROAD_W / 2;
+
+    return { x: screenX, y: screenY, w: screenW, scale, dz };
+}
+
+function projectCurve(coordX, coordY, coordZ, curveShift) {
+    let dz = (coordZ - player.pos) % trackLen;
+    if (dz <= 0) dz += trackLen;
+
+    const scale = 120 / dz;
+    const screenX = W / 2 + scale * (coordX - player.x) * ROAD_W / 2 + curveShift;
     const screenY = HORIZON + scale * 800 - scale * coordY;
     const screenW = scale * ROAD_W / 2;
 
@@ -208,7 +235,7 @@ function drawQuad(color, x1, y1, x2, y2, x3, y3, x4, y4) {
     ctx.fill();
 }
 
-function drawSegment3D(n) {
+function drawSegment3D(n, curveShift) {
     const i = (getSegIdx(player.pos) + n) % track.length;
     const seg = track[i];
     const nextSeg = track[(i + 1) % track.length];
@@ -216,8 +243,8 @@ function drawSegment3D(n) {
     const z1 = player.pos + n * SEG_LEN;
     const z2 = z1 + SEG_LEN;
 
-    const p1 = project(0, seg.hill, z1);
-    const p2 = project(0, nextSeg.hill, z2);
+    const p1 = projectCurve(0, seg.hill, z1, curveShift);
+    const p2 = projectCurve(0, nextSeg.hill, z2, curveShift + seg.curve * 2.5);
 
     if (!p1 || !p2 || p1.dz <= 0 || p2.dz <= 0) return;
     if (p1.y < HORIZON - 10 || p2.y < HORIZON - 10) return;
@@ -656,12 +683,14 @@ function updatePlayer() {
     // Speed-based steering: slower at high speed, stronger at low speed
     const speedSteerFactor = 1.0 - ratio * 0.45;
     player.x += player.steerSmooth * speedSteerFactor * 0.03;
-    player.x += seg.curve * ratio * 0.008;
+
+    // Road curves push player off-center (centrifugal effect)
+    player.x += seg.curve * ratio * 0.012;
     player.x = Math.max(-2.5, Math.min(2.5, player.x));
 
-    // Grass offroad penalty — stronger drag
+    // Grass: reduce speed by 20-30%
     if (Math.abs(player.x) > 1) {
-        player.speed -= player.offroadDecel * ratio;
+        player.speed *= 0.72;
     }
 
     if (keys['ArrowUp']) player.speed += player.accel;
@@ -679,6 +708,19 @@ function updatePlayer() {
             if (player.lapTime < player.bestLap) player.bestLap = player.lapTime;
             player.lapTime = 0;
             playSfx(660, 0.1);
+            // Lap 2: spawn 3 AI ahead if player overtook anyone
+            if (player.laps === 1 && !lap2ReinforcementsSpawned) {
+                let overtaken = 0;
+                for (const c of aiCars) {
+                    let rel = c.pos - player.pos;
+                    if (rel < 0) rel += trackLen;
+                    if (rel > trackLen / 2) overtaken++;
+                }
+                if (overtaken > 0) {
+                    spawnReinforcements();
+                }
+                lap2ReinforcementsSpawned = true;
+            }
         }
     }
 
@@ -716,6 +758,14 @@ function updateAI() {
         if (Math.abs(dx) < 80 && dz < 60) {
             player.speed *= 0.5;
             car.speed *= 0.7;
+        }
+
+        // Rubber-band: AI behind player gets a speed boost
+        let rel = car.pos - player.pos;
+        if (rel < 0) rel += trackLen;
+        if (rel > trackLen / 2) {
+            // AI is behind player — accelerate to catch up
+            car.speed += 0.04;
         }
     }
 }
@@ -757,9 +807,15 @@ function draw() {
         }
     }
 
-    // Draw track segments
+    // Draw track segments — precompute curve offsets, then draw far-to-near
+    const curveOffsets = new Float32Array(DRAW_DIST + 1);
+    curveOffsets[0] = 0;
+    for (let n = 1; n <= DRAW_DIST; n++) {
+        const i = (getSegIdx(player.pos) + n) % track.length;
+        curveOffsets[n] = curveOffsets[n - 1] + track[i].curve;
+    }
     for (let n = DRAW_DIST; n > 0; n--) {
-        drawSegment3D(n);
+        drawSegment3D(n, curveOffsets[n]);
     }
 
     // Draw sprites and AI cars
@@ -769,7 +825,7 @@ function draw() {
         const i = (getSegIdx(player.pos) + n) % track.length;
         const seg = track[i];
         const z = player.pos + n * SEG_LEN;
-        const p = project(0, seg.hill, z);
+        const p = projectCurve(0, seg.hill, z, curveOffsets[n]);
 
         if (p && p.dz > 0 && p.y > HORIZON) {
             for (const sp of seg.sprites) {
@@ -783,7 +839,10 @@ function draw() {
         if (rel < 0) rel += trackLen;
         if (rel < SEG_LEN * DRAW_DIST) {
             const si = getSegIdx(car.pos);
-            const p = project(car.x, track[si].hill, car.pos);
+            // Find curve offset for this car's distance
+            const carN = Math.floor(rel / SEG_LEN);
+            const cShift = carN <= DRAW_DIST ? curveOffsets[Math.min(carN, DRAW_DIST)] : curveOffsets[DRAW_DIST];
+            const p = projectCurve(car.x, track[si].hill, car.pos, cShift);
             if (p && p.dz > 0 && p.y > HORIZON) {
                 items.push({ type: 'car', x: p.x, y: p.y, w: p.w, color: car.color, isPlayer: false, dist: rel });
             }
