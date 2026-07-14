@@ -1,10 +1,17 @@
 const canvas = document.getElementById('gameCanvas');
-canvas.width = 900;
-canvas.height = 550;
 const ctx = canvas.getContext('2d');
-const W = canvas.width;
-const H = canvas.height;
-const HORIZON = H * 0.38;
+
+let W, H, HORIZON;
+
+function resizeCanvas() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W;
+    canvas.height = H;
+    HORIZON = H * 0.38;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
 
 let gameState = 'menu';
 let currentLevel = 0;
@@ -866,30 +873,31 @@ function drawMenu() {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
 
+    const cy = H / 2;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff6b00';
-    ctx.font = 'bold 52px Arial';
-    ctx.fillText('TROLL RACING', W / 2, 120);
+    ctx.font = `bold ${Math.min(52, W * 0.06)}px Arial`;
+    ctx.fillText('TROLL RACING', W / 2, cy - 100);
 
     ctx.fillStyle = '#00ff88';
-    ctx.font = '22px Arial';
-    ctx.fillText('RETRO EDITION', W / 2, 155);
+    ctx.font = `${Math.min(22, W * 0.025)}px Arial`;
+    ctx.fillText('RETRO EDITION', W / 2, cy - 65);
 
     const names = ['Zielona Łąka', 'Pustynia', 'Lodowa Góra', 'Wulkan', 'Kosmos'];
     const cols = ['#228B22', '#DAA520', '#00CED1', '#DC143C', '#9400D3'];
     for (let i = 0; i < 5; i++) {
         ctx.fillStyle = cols[i];
-        ctx.font = '16px Arial';
-        ctx.fillText(`L${i + 1}: ${names[i]}`, W / 2, 220 + i * 28);
+        ctx.font = `${Math.min(16, W * 0.018)}px Arial`;
+        ctx.fillText(`L${i + 1}: ${names[i]}`, W / 2, cy - 10 + i * 28);
     }
 
     ctx.fillStyle = '#fff';
-    ctx.font = '20px Arial';
-    ctx.fillText('Naciśnij SPACE', W / 2, H - 80);
+    ctx.font = `${Math.min(20, W * 0.023)}px Arial`;
+    ctx.fillText('Naciśnij SPACE', W / 2, cy + 160);
 
-    ctx.font = '14px Arial';
+    ctx.font = `${Math.min(14, W * 0.016)}px Arial`;
     ctx.fillStyle = '#888';
-    ctx.fillText('↑ Przyspiesz | ↓ Hamuj | ← → Skręcaj', W / 2, H - 50);
+    ctx.fillText('↑ Przyspiesz | ↓ Hamuj | ← → Skręcaj', W / 2, cy + 190);
 }
 
 function drawHUD() {
@@ -897,41 +905,42 @@ function drawHUD() {
     for (const c of aiCars) { if (c.pos > player.pos) pos++; }
 
     const names = ['ZIELONA ŁĄKA', 'PUSTYNIA', 'LODOWA GÓRA', 'WULKAN', 'KOSMOS'];
+    const s = Math.min(W / 900, H / 550);
 
     ctx.fillStyle = 'rgba(0,0,0,0.75)';
-    ctx.fillRect(0, 0, W, 52);
+    ctx.fillRect(0, 0, W, 52 * s);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#00ff88';
-    ctx.font = 'bold 26px Courier New';
-    ctx.fillText(`${pos}/${aiCars.length + 1}`, 15, 38);
+    ctx.font = `bold ${26 * s}px Courier New`;
+    ctx.fillText(`${pos}/${aiCars.length + 1}`, 15, 38 * s);
 
     ctx.fillStyle = '#fff';
-    ctx.font = '15px Courier New';
-    ctx.fillText(`L${currentLevel + 1}: ${names[currentLevel]}`, 100, 22);
+    ctx.font = `${15 * s}px Courier New`;
+    ctx.fillText(`L${currentLevel + 1}: ${names[currentLevel]}`, 100 * s, 22 * s);
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ff6b00';
-    ctx.font = 'bold 18px Courier New';
-    ctx.fillText(`LAP ${Math.min(player.laps + 1, 3)}/3`, W / 2, 20);
+    ctx.font = `bold ${18 * s}px Courier New`;
+    ctx.fillText(`LAP ${Math.min(player.laps + 1, 3)}/3`, W / 2, 20 * s);
 
     ctx.fillStyle = '#888';
-    ctx.font = '13px Courier New';
-    ctx.fillText(`Best: ${player.bestLap < Infinity ? player.bestLap.toFixed(1) + 's' : '--'}`, W / 2, 42);
+    ctx.font = `${13 * s}px Courier New`;
+    ctx.fillText(`Best: ${player.bestLap < Infinity ? player.bestLap.toFixed(1) + 's' : '--'}`, W / 2, 42 * s);
 
     ctx.textAlign = 'right';
     const kmh = Math.floor(player.speed * 15);
     ctx.fillStyle = kmh > 140 ? '#ff4444' : '#fff';
-    ctx.font = 'bold 30px Courier New';
-    ctx.fillText(`${kmh} km/h`, W - 15, 35);
+    ctx.font = `bold ${30 * s}px Courier New`;
+    ctx.fillText(`${kmh} km/h`, W - 15 * s, 35 * s);
 
-    const barW = 140;
+    const barW = 140 * s;
     ctx.fillStyle = '#333';
-    ctx.fillRect(W - 15 - barW, 42, barW, 6);
+    ctx.fillRect(W - 15 * s - barW, 42 * s, barW, 6 * s);
     ctx.fillStyle = kmh > 160 ? '#ff4444' : '#00ff88';
-    ctx.fillRect(W - 15 - barW, 42, barW * (player.speed / player.maxSpeed), 6);
+    ctx.fillRect(W - 15 * s - barW, 42 * s, barW * (player.speed / player.maxSpeed), 6 * s);
 
-    const mmX = 12, mmY = 60, mmW = 70, mmH = 70;
+    const mmX = 12 * s, mmY = 60 * s, mmW = 70 * s, mmH = 70 * s;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(mmX, mmY, mmW, mmH);
     ctx.strokeStyle = '#555';
@@ -962,13 +971,13 @@ function drawHUD() {
         ctx.fillRect(0, 0, W, H);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#00ff88';
-        ctx.font = 'bold 44px Arial';
+        ctx.font = `bold ${Math.min(44, W * 0.05)}px Arial`;
         ctx.fillText('WYŚCIG UKOŃCZONY!', W / 2, H / 2 - 50);
         ctx.fillStyle = '#fff';
-        ctx.font = '22px Arial';
+        ctx.font = `${Math.min(22, W * 0.025)}px Arial`;
         ctx.fillText(`Czas: ${raceTime.toFixed(1)}s  |  Pozycja: ${pos}/${aiCars.length + 1}`, W / 2, H / 2 + 5);
         ctx.fillStyle = '#aaa';
-        ctx.font = '18px Arial';
+        ctx.font = `${Math.min(18, W * 0.02)}px Arial`;
         ctx.fillText('SPACE - nowy wyścig', W / 2, H / 2 + 50);
     }
 }
